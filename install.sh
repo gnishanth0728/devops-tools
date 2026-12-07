@@ -121,7 +121,7 @@ show_menu() {
   printf ' 18   kubectx and kubens\n'
   printf ' 19   Ubuntu Essentials\n'
   printf '\n%sPREFERENCES%s\n' "$heading" "$reset"
-  printf ' 20   Kali-inspired Zsh and editor colors\n'
+  printf ' 20   Kali-inspired Bash and editor colors\n'
   printf '\n%sMAINTENANCE%s\n' "$heading" "$reset"
   printf ' 21   Uninstall a tool\n'
   printf '\n%s  q   Quit%s\n' "$muted" "$reset"

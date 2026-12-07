@@ -20,9 +20,10 @@ It also keeps Ubuntu's system Python; it only removes pip and venv packages.
 
 Choose an option to install Docker, Minikube, AWS CLI, Go, Helm, Java,
 Node.js, kubectl, Maven, Python 3, Terraform, Git, jq/yq, Ansible, Packer,
-eksctl, kubectx/kubens, or Ubuntu Essentials. The Kali-inspired Zsh theme is a
-separate option because it updates your `~/.zshrc`; it asks before changing your
-default shell. Node.js lists the latest patch for the three newest
+eksctl, kubectx/kubens, or Ubuntu Essentials. The Kali-inspired Bash theme is a
+separate option because it updates your `~/.bashrc` and sets Bash as your default
+login shell automatically. Log out and back in for the shell change to take effect.
+Node.js lists the latest patch for the three newest
 LTS lines; Java lists OpenJDK package versions available from the configured
 Ubuntu repositories. Select a listed version in either installer.
 Minikube uses Docker as its driver, so install Docker first,
@@ -47,7 +48,7 @@ packages such as `curl`, `wget`, `build-essential`, `jq`, `dnsutils`, and `tmux`
 Its uninstaller leaves shared prerequisites such as `curl`, `gnupg`, `unzip`,
 and `jq` in place for the other installers.
 
-The terminal theme installs Zsh, Vim, and Nano. It adds colored Zsh prompts and
-file listings, command autosuggestions, and syntax colors in Vim and Nano. The
-installer asks before changing your default shell. Start a new Zsh session to
-use the prompt and autosuggestions.
+The terminal theme installs Bash completion, Vim, and Nano. It adds a colored
+Bash prompt and file listings, Bash tab completion, and syntax colors in Vim and
+Nano. The installer sets Bash as your default login shell. Log out and back in
+to use the updated prompt and completion.

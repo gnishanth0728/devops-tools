@@ -119,6 +119,9 @@ remove_managed_config() {
 }
 
 remove_terminal_theme() {
+  remove_managed_config "$HOME/.bashrc" \
+    '# >>> devops-tools terminal theme >>>' \
+    '# <<< devops-tools terminal theme <<<' || return $?
   remove_managed_config "$HOME/.zshrc" \
     '# >>> devops-tools terminal theme >>>' \
     '# <<< devops-tools terminal theme <<<' || return $?
@@ -129,7 +132,7 @@ remove_terminal_theme() {
     '## >>> devops-tools Nano colors >>>' \
     '## <<< devops-tools Nano colors <<<' || return $?
   sudo apt-get remove -y zsh-autosuggestions || return $?
-  printf 'Theme and editor settings removed. Zsh, Vim, Nano, and your login shell setting were preserved.\n'
+  printf 'Theme and editor settings removed. Bash, Vim, Nano, Bash completion, and your login shell setting were preserved.\n'
 }
 
 run_removal() {
@@ -167,7 +170,7 @@ while true; do
   printf '16) eksctl\n'
   printf '17) kubectx and kubens\n'
   printf '18) Ubuntu Essentials (keeps shared prerequisites)\n'
-  printf '19) Kali-inspired Zsh theme (keeps Zsh installed)\n'
+  printf '19) Kali-inspired Bash theme (keeps Bash installed)\n'
   printf 'q) Return to the installer\n'
 
   if ! read -r -p 'Select a tool to remove: ' choice; then
