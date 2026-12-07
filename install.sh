@@ -30,6 +30,7 @@ install_all_tools() {
   failed_tools=()
   skipped_tools=()
   local docker_installed=false
+  local node_installed=false
 
   if run_installer Docker bash "$script_dir/docker/install_docker.sh"; then
     docker_installed=true
@@ -42,13 +43,28 @@ install_all_tools() {
   run_installer 'AWS CLI' bash "$script_dir/aws_cli/install_aws_cli.sh" || true
   run_installer Go bash "$script_dir/go/install_go.sh" || true
   run_installer Helm bash "$script_dir/helm/install_helm.sh" || true
-  run_installer 'Node.js' bash "$script_dir/node/install_node.sh" || true
+  if run_installer 'Node.js' bash "$script_dir/node/install_node.sh"; then
+    node_installed=true
+  fi
+  if [[ "$node_installed" == true ]]; then
+    run_installer npm bash "$script_dir/npm/install_npm.sh" || true
+  else
+    skipped_tools+=(npm)
+    printf '\nSkipping npm because Node.js did not install successfully.\n' >&2
+  fi
   run_installer Java bash "$script_dir/java/install_java.sh" || true
+  run_installer Jenkins bash "$script_dir/jenkins/install_jenkins.sh" || true
+  run_installer SonarQube bash "$script_dir/sonarqube/install_sonarqube.sh" || true
+  run_installer Ant bash "$script_dir/ant/install_ant.sh" || true
+  run_installer Gradle bash "$script_dir/gradle/install_gradle.sh" || true
+  run_installer Python bash "$script_dir/python/install_python.sh" || true
+  run_installer Sphinx bash "$script_dir/sphinx/install_sphinx.sh" || true
+  run_installer Bazel bash "$script_dir/bazel/install_bazel.sh" || true
+  run_installer 'Networking/DNS tools' bash "$script_dir/networking_dns_tools/install_networking_dns_tools.sh" || true
   run_installer kubectl bash "$script_dir/kubectl/install_kubectl.sh" || true
   run_installer 'kubectx/kubens' bash "$script_dir/kubectx/install_kubectx.sh" || true
   run_installer Maven bash "$script_dir/maven/install_maven.sh" || true
   run_installer Packer bash "$script_dir/packer/install_packer.sh" || true
-  run_installer Python bash "$script_dir/python/install_python.sh" || true
   run_installer Terraform bash "$script_dir/terraform/install_terraform.sh" || true
   run_installer eksctl bash "$script_dir/eksctl/install_eksctl.sh" || true
 
@@ -87,8 +103,23 @@ install_all_tools() {
   return 1
 }
 
+menu_pair() {
+  local accent="$1"
+  local muted="$2"
+  local reset="$3"
+  local left_number="$4"
+  local left_label="$5"
+  local right_number="$6"
+  local right_label="$7"
+
+  printf '  %s[%2s]%s %-30s %s|%s %s[%2s]%s %s\n' \
+    "$accent" "$left_number" "$reset" "$left_label" "$muted" "$reset" \
+    "$accent" "$right_number" "$reset" "$right_label"
+}
+
 show_menu() {
-  local accent='' heading='' muted='' reset=''
+  local accent='' heading='' muted='' reset='' rule
+  rule="$(printf '%*s' 78 '' | tr ' ' '-')"
   if [[ -t 1 ]]; then
     accent=$'\033[36m'
     heading=$'\033[1;37m'
@@ -96,41 +127,36 @@ show_menu() {
     reset=$'\033[0m'
   fi
 
-  printf '\n%s============================================================%s\n' "$accent" "$reset"
-  printf '%s  DEVOPS TOOLKIT%s  %sInstall, configure, or remove tools%s\n' \
-    "$heading" "$reset" "$muted" "$reset"
-  printf '%s============================================================%s\n' "$accent" "$reset"
-  printf '\n%sSETUP%s\n' "$heading" "$reset"
-  printf '  1   Install all tools\n'
-  printf '  2   Docker\n'
-  printf '  3   Minikube\n'
-  printf '  4   AWS CLI\n'
-  printf '  5   Go\n'
-  printf '  6   Helm\n'
-  printf '  7   Node.js (choose listed LTS version)\n'
-  printf '  8   Java (choose listed package version)\n'
-  printf '  9   kubectl\n'
-  printf ' 10   Maven\n'
-  printf ' 11   Python 3\n'
-  printf ' 12   Terraform\n'
-  printf ' 13   Git\n'
-  printf ' 14   jq and yq\n'
-  printf ' 15   Ansible\n'
-  printf ' 16   Packer\n'
-  printf ' 17   eksctl\n'
-  printf ' 18   kubectx and kubens\n'
-  printf ' 19   Ubuntu Essentials\n'
-  printf '\n%sPREFERENCES%s\n' "$heading" "$reset"
-  printf ' 20   Kali-inspired Bash and editor colors\n'
-  printf '\n%sMAINTENANCE%s\n' "$heading" "$reset"
-  printf ' 21   Uninstall a tool\n'
-  printf '\n%s  q   Quit%s\n' "$muted" "$reset"
+  printf '\n%s+%s+%s\n' "$accent" "$rule" "$reset"
+  printf '%s| %-76s |%s\n' "$heading" 'DEVOPS TOOLKIT  Install, configure, or remove tools' "$reset"
+  printf '%s+%s+%s\n' "$accent" "$rule" "$reset"
+  printf '\n%s INSTALL%s\n' "$heading" "$reset"
+  menu_pair "$heading" "$muted" "$reset" 1 'Install all tools' 2 'Docker'
+  menu_pair "$accent" "$muted" "$reset" 3 'Minikube versions' 4 'AWS CLI'
+  menu_pair "$accent" "$muted" "$reset" 5 'Go versions' 6 'Helm versions'
+  menu_pair "$accent" "$muted" "$reset" 7 'Node.js LTS' 8 'Java versions'
+  menu_pair "$accent" "$muted" "$reset" 9 'kubectl' 10 'Maven'
+  menu_pair "$accent" "$muted" "$reset" 11 'Python + venv' 12 'Terraform'
+  menu_pair "$accent" "$muted" "$reset" 13 'Git' 14 'jq and yq'
+  menu_pair "$accent" "$muted" "$reset" 15 'Ansible' 16 'Packer'
+  menu_pair "$accent" "$muted" "$reset" 17 'eksctl' 18 'kubectx and kubens'
+  menu_pair "$accent" "$muted" "$reset" 19 'Ubuntu Essentials' 20 'npm versions'
+  printf '\n%s PREFERENCES AND BUILDS%s\n' "$heading" "$reset"
+  menu_pair "$accent" "$muted" "$reset" 21 'Zsh + Powerline + tmux' 22 'Ant versions'
+  menu_pair "$accent" "$muted" "$reset" 23 'Gradle versions' 24 'Sphinx versions'
+  menu_pair "$accent" "$muted" "$reset" 25 'Bazel versions' 26 'Networking and DNS'
+  printf '\n%s CI AND CODE QUALITY%s\n' "$heading" "$reset"
+  menu_pair "$accent" "$muted" "$reset" 27 'Jenkins LTS versions' 28 'SonarQube versions'
+  printf '\n%s MAINTENANCE%s\n' "$heading" "$reset"
+  menu_pair "$accent" "$muted" "$reset" 29 'Uninstall a tool' q 'Quit'
+  printf '%s+%s+%s\n' "$accent" "$rule" "$reset"
+  printf '%sChoose a number, or q to exit.%s\n' "$muted" "$reset"
 }
 
 while true; do
   show_menu
 
-  if ! read -r -p $'\n  Select an option [1-21/q]: ' choice; then
+  if ! read -r -p $'\n  Select an option [1-29/q]: ' choice; then
     printf '\nNo selection received; exiting.\n'
     exit 0
   fi
@@ -194,16 +220,40 @@ while true; do
       bash "$script_dir/common_tools/install_common_tools.sh"
       ;;
     20)
-      bash "$script_dir/terminal_theme/install_terminal_theme.sh"
+      bash "$script_dir/npm/install_npm.sh"
       ;;
     21)
+      bash "$script_dir/terminal_theme/install_terminal_theme.sh"
+      ;;
+    22)
+      bash "$script_dir/ant/install_ant.sh"
+      ;;
+    23)
+      bash "$script_dir/gradle/install_gradle.sh"
+      ;;
+    24)
+      bash "$script_dir/sphinx/install_sphinx.sh"
+      ;;
+    25)
+      bash "$script_dir/bazel/install_bazel.sh"
+      ;;
+    26)
+      bash "$script_dir/networking_dns_tools/install_networking_dns_tools.sh"
+      ;;
+    27)
+      bash "$script_dir/jenkins/install_jenkins.sh"
+      ;;
+    28)
+      bash "$script_dir/sonarqube/install_sonarqube.sh"
+      ;;
+    29)
       bash "$script_dir/uninstall.sh"
       ;;
     q|Q)
       exit 0
       ;;
     *)
-      printf 'Invalid option. Choose 1-21, or q.\n' >&2
+      printf 'Invalid option. Choose 1-29, or q.\n' >&2
       ;;
   esac
 

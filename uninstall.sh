@@ -48,17 +48,181 @@ remove_java() {
 }
 
 remove_go() {
+  local found_install=false
+  local executable
+  local link_path
+  local link_target
+
+  for executable in go gofmt; do
+    link_path="/usr/local/bin/$executable"
+    link_target="$(readlink "$link_path" 2>/dev/null || true)"
+    if [[ "$link_target" == "/usr/local/go/bin/$executable" ]]; then
+      sudo rm -f -- "$link_path" || return $?
+      found_install=true
+    fi
+  done
+
+  if [[ -d /usr/local/go ]]; then
+    sudo rm -rf -- /usr/local/go || return $?
+    found_install=true
+  fi
+
   mapfile -t installed_go_packages < <(
     dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' 'golang-go' 'golang-*-go' 2>/dev/null |
       awk '$1 == "installed" { print $2 }'
   )
 
-  if ((${#installed_go_packages[@]} == 0)); then
-    printf 'No Ubuntu Go packages were found.\n'
-    return 0
+  if ((${#installed_go_packages[@]})); then
+    sudo apt-get remove -y "${installed_go_packages[@]}" || return $?
+    found_install=true
   fi
 
-  sudo apt-get remove -y "${installed_go_packages[@]}"
+  if [[ "$found_install" == false ]]; then
+    printf 'No Ubuntu Go packages were found.\n'
+  fi
+}
+
+remove_python() {
+  local default_python_package
+  default_python_package="$(basename "$(readlink -f /usr/bin/python3)")"
+
+  mapfile -t installed_python_packages < <(
+    dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' 'python3.[0-9]*' 2>/dev/null |
+      awk '$1 == "installed" && $2 ~ /^python3\.[0-9]+$/ { print $2 }' |
+      sort -V
+  )
+
+  removable_python_packages=()
+  for package in "${installed_python_packages[@]}"; do
+    if [[ "$package" != "$default_python_package" ]]; then
+      removable_python_packages+=("$package")
+    fi
+  done
+
+  python_remove_packages=()
+  if ((${#removable_python_packages[@]})); then
+    printf 'Optional Python interpreters (default %s is protected):\n' "$default_python_package"
+    for index in "${!removable_python_packages[@]}"; do
+      printf '%d) %s\n' "$((index + 1))" "${removable_python_packages[$index]}"
+    done
+    printf '0) Keep all interpreters\n'
+
+    read -r -p 'Select an interpreter to remove: ' selection
+    if [[ ! "$selection" =~ ^[0-9]+$ ]] || ((selection > ${#removable_python_packages[@]})); then
+      printf 'Invalid selection.\n' >&2
+      return 2
+    fi
+    if ((selection > 0)); then
+      python_remove_packages+=("${removable_python_packages[$((selection - 1))]}")
+    fi
+  else
+    printf 'The system Python (%s) will be preserved.\n' "$default_python_package"
+  fi
+
+  mapfile -t installed_venv_packages < <(
+    dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' 'python3-venv' 'python3.[0-9]*-venv' 2>/dev/null |
+      awk '$1 == "installed" { print $2 }' |
+      sort -u
+  )
+
+  for package in python3-pip "${installed_venv_packages[@]}"; do
+    if dpkg-query -W -f='${db:Status-Status}\n' "$package" 2>/dev/null | grep -qx 'installed'; then
+      python_remove_packages+=("$package")
+    fi
+  done
+
+  if ((${#python_remove_packages[@]})); then
+    sudo apt-get remove -y "${python_remove_packages[@]}"
+  else
+    printf 'No optional Python packages were found.\n'
+  fi
+}
+
+remove_ant() {
+  sudo rm -f -- /usr/local/bin/ant || return $?
+  sudo rm -rf -- /opt/ant
+}
+
+remove_gradle() {
+  sudo rm -f -- /usr/local/bin/gradle || return $?
+  sudo rm -rf -- /opt/gradle
+}
+
+remove_sphinx() {
+  sudo rm -f -- /usr/local/bin/sphinx-build /usr/local/bin/sphinx-quickstart || return $?
+  sudo rm -rf -- /opt/sphinx
+}
+
+remove_bazel() {
+  sudo rm -f -- /usr/local/bin/bazel
+}
+
+remove_jenkins() {
+  if dpkg-query -W -f='${db:Status-Status}\n' jenkins 2>/dev/null | grep -qx 'installed'; then
+    if systemctl cat jenkins >/dev/null 2>&1; then
+      sudo systemctl disable --now jenkins || return $?
+    fi
+    sudo apt-get remove -y jenkins || return $?
+  fi
+
+  local state_dir="$HOME/.local/state/devops-tools/jenkins"
+  if [[ -f "$state_dir/created-repository" ]]; then
+    sudo rm -f -- /etc/apt/sources.list.d/devops-tools-jenkins.list \
+      /usr/share/keyrings/devops-tools-jenkins.asc || return $?
+  fi
+  rm -rf -- "$state_dir"
+  printf 'Jenkins removed. Data under /var/lib/jenkins was preserved.\n'
+}
+
+remove_sonarqube() {
+  local state_dir="$HOME/.local/state/devops-tools/sonarqube"
+  local original_value
+  local configured_value
+  local current_value
+
+  if [[ -f "$state_dir/created-service" ]]; then
+    sudo systemctl disable --now sonarqube || return $?
+    sudo rm -f -- /etc/systemd/system/sonarqube.service || return $?
+    sudo systemctl daemon-reload
+  fi
+
+  if [[ -f "$state_dir/created-sysctl" ]]; then
+    for setting in vm.max_map_count fs.file-max; do
+      original_value="$(<"$state_dir/original-${setting//./-}")"
+      configured_value="$(<"$state_dir/configured-${setting//./-}")"
+      current_value="$(sysctl -n "$setting")"
+      if [[ "$current_value" == "$configured_value" ]]; then
+        sudo sysctl -w "$setting=$original_value" || return $?
+      fi
+    done
+    sudo rm -f -- /etc/sysctl.d/90-devops-tools-sonarqube.conf || return $?
+  fi
+
+  if [[ -f "$state_dir/created-config" && -f /etc/sonarqube/sonar.properties ]]; then
+    preserve_uninstall_backup /etc/sonarqube/sonar.properties sonar-properties || return $?
+    sudo rmdir /etc/sonarqube 2>/dev/null || true
+  fi
+
+  if [[ -f "$state_dir/installed-versions" ]]; then
+    while IFS= read -r version_dir; do
+      [[ -n "$version_dir" ]] && sudo rm -rf -- "$version_dir"
+    done < "$state_dir/installed-versions"
+  fi
+  sudo rm -f -- /opt/sonarqube/current
+  sudo rmdir /opt/sonarqube 2>/dev/null || true
+
+  rm -rf -- "$state_dir"
+  printf 'SonarQube removed. Its user data in /var/lib/sonarqube and logs in /var/log/sonarqube were preserved.\n'
+}
+
+remove_helm() {
+  if dpkg-query -W -f='${db:Status-Status}\n' helm 2>/dev/null | grep -qx 'installed'; then
+    sudo apt-get remove -y helm || return $?
+  fi
+
+  sudo rm -f -- /usr/local/bin/helm \
+    /etc/apt/sources.list.d/helm-stable-debian.list \
+    /usr/share/keyrings/helm.gpg
 }
 
 remove_nodejs() {
@@ -91,6 +255,19 @@ remove_aws_cli() {
   sudo rm -rf -- /usr/local/aws-cli
 }
 
+preserve_uninstall_backup() {
+  local source_path="$1"
+  local backup_name="$2"
+  local backup_root="$HOME/.local/backups/devops-tools/uninstalled"
+  local backup_path
+
+  [[ -e "$source_path" ]] || return 0
+  install -d -m 0700 "$backup_root" || return $?
+  backup_path="$backup_root/${backup_name}.$(date +%Y%m%d%H%M%S).$$"
+  mv -- "$source_path" "$backup_path"
+  printf 'Preserved %s at %s\n' "$source_path" "$backup_path"
+}
+
 remove_managed_config() {
   local config_file="$1"
   local start_marker="$2"
@@ -119,20 +296,94 @@ remove_managed_config() {
 }
 
 remove_terminal_theme() {
+  local state_dir="$HOME/.local/state/devops-tools/terminal-theme"
+  local current_shell
+  local original_shell
+  local colors_config="$HOME/.oh-my-zsh/custom/colors.zsh"
+  local plugin
+
   remove_managed_config "$HOME/.bashrc" \
     '# >>> devops-tools terminal theme >>>' \
     '# <<< devops-tools terminal theme <<<' || return $?
   remove_managed_config "$HOME/.zshrc" \
+    '# >>> devops-tools Zsh/Powerline theme >>>' \
+    '# <<< devops-tools Zsh/Powerline theme <<<' || return $?
+  remove_managed_config "$HOME/.zshrc" \
     '# >>> devops-tools terminal theme >>>' \
     '# <<< devops-tools terminal theme <<<' || return $?
+  remove_managed_config "$HOME/.tmux.conf" \
+    '# >>> devops-tools Powerline tmux >>>' \
+    '# <<< devops-tools Powerline tmux <<<' || return $?
   remove_managed_config "$HOME/.vimrc" \
     '" >>> devops-tools Vim colors >>>' \
     '" <<< devops-tools Vim colors <<<' || return $?
   remove_managed_config "$HOME/.nanorc" \
     '## >>> devops-tools Nano colors >>>' \
     '## <<< devops-tools Nano colors <<<' || return $?
-  sudo apt-get remove -y zsh-autosuggestions || return $?
-  printf 'Theme and editor settings removed. Bash, Vim, Nano, Bash completion, and your login shell setting were preserved.\n'
+
+  if [[ -d "$HOME/.oh-my-zsh/custom" ]]; then
+    remove_managed_config "$colors_config" \
+      '# >>> devops-tools autosuggestion colors >>>' \
+      '# <<< devops-tools autosuggestion colors <<<' || return $?
+    if [[ -f "$state_dir/created-colors-config" && -f "$colors_config" ]]; then
+      if ! grep -q '[^[:space:]]' "$colors_config"; then
+        rm -f -- "$colors_config" || return $?
+      fi
+    fi
+  fi
+
+  if [[ -f "$state_dir/original-shell" ]]; then
+    original_shell="$(<"$state_dir/original-shell")"
+    current_shell="$(getent passwd "$USER" | cut -d: -f7)"
+    if [[ -n "$original_shell" && "$current_shell" != "$original_shell" ]]; then
+      if ! grep -Fxq "$original_shell" /etc/shells; then
+        printf 'Original shell %s is not listed in /etc/shells; not changing your login shell.\n' "$original_shell" >&2
+        return 1
+      fi
+      sudo chsh -s "$original_shell" "$USER" || return $?
+    fi
+  fi
+
+  if [[ -f "$state_dir/created-oh-my-zsh" ]]; then
+    preserve_uninstall_backup "$HOME/.oh-my-zsh" oh-my-zsh || return $?
+  else
+    for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+      if [[ -f "$state_dir/created-plugin-$plugin" ]]; then
+        rm -rf -- "$HOME/.oh-my-zsh/custom/plugins/$plugin" || return $?
+      fi
+    done
+  fi
+
+  if [[ -f "$state_dir/created-powerline-config" ]]; then
+    preserve_uninstall_backup "$HOME/.local/share/devops-tools/powerline-config" powerline-config || return $?
+  fi
+
+  if [[ -f "$state_dir/created-meslo-fonts" ]]; then
+    font_dir="$HOME/.local/share/fonts/MesloLGS-NF"
+    for style in Regular Bold Italic BoldItalic; do
+      rm -f -- "$font_dir/MesloLGSNerdFontMono-${style}.ttf" || return $?
+    done
+    rmdir "$font_dir" 2>/dev/null || true
+    if command -v fc-cache >/dev/null 2>&1; then
+      fc-cache -f "$HOME/.local/share/fonts" >/dev/null 2>&1 || true
+    fi
+  fi
+
+  if [[ -f "$state_dir/installed-packages" ]]; then
+    mapfile -t owned_packages < "$state_dir/installed-packages"
+    installed_owned_packages=()
+    for package in "${owned_packages[@]}"; do
+      if dpkg-query -W -f='${db:Status-Status}\n' "$package" 2>/dev/null | grep -qx 'installed'; then
+        installed_owned_packages+=("$package")
+      fi
+    done
+    if ((${#installed_owned_packages[@]})); then
+      sudo apt-get remove -y "${installed_owned_packages[@]}" || return $?
+    fi
+  fi
+
+  rm -rf -- "$state_dir"
+  printf 'Zsh, Oh My Zsh, Powerline, tmux, plugins, and editor configuration removed. Backups were kept under ~/.local/backups/devops-tools.\n'
 }
 
 run_removal() {
@@ -157,11 +408,11 @@ while true; do
   printf '3) AWS CLI (keeps ~/.aws configuration)\n'
   printf '4) Go\n'
   printf '5) Helm\n'
-  printf '6) Node.js\n'
+  printf '6) Node.js and npm\n'
   printf '7) Java (select installed OpenJDK package)\n'
   printf '8) kubectl\n'
   printf '9) Maven\n'
-  printf '10) Python pip/venv tools (keeps system Python)\n'
+  printf '10) Python versions and pip/venv (protects system Python)\n'
   printf '11) Terraform\n'
   printf '12) Git\n'
   printf '13) jq and yq\n'
@@ -170,7 +421,14 @@ while true; do
   printf '16) eksctl\n'
   printf '17) kubectx and kubens\n'
   printf '18) Ubuntu Essentials (keeps shared prerequisites)\n'
-  printf '19) Kali-inspired Bash theme (keeps Bash installed)\n'
+  printf '19) Zsh + Oh My Zsh + Powerline theme\n'
+  printf '20) Ant\n'
+  printf '21) Gradle\n'
+  printf '22) Sphinx\n'
+  printf '23) Bazel\n'
+  printf '24) Networking and DNS tools\n'
+  printf '25) Jenkins (preserves /var/lib/jenkins)\n'
+  printf '26) SonarQube (preserves user data)\n'
   printf 'q) Return to the installer\n'
 
   if ! read -r -p 'Select a tool to remove: ' choice; then
@@ -182,10 +440,10 @@ while true; do
     q|Q)
       exit 0
       ;;
-    1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)
+    1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26)
       ;;
     *)
-      printf 'Invalid option. Choose 1-19, or q.\n' >&2
+      printf 'Invalid option. Choose 1-26, or q.\n' >&2
       continue
       ;;
   esac
@@ -215,7 +473,7 @@ while true; do
       run_removal Go remove_go
       ;;
     5)
-      run_removal Helm sudo apt-get remove -y helm
+      run_removal Helm remove_helm
       ;;
     6)
       run_removal 'Node.js' remove_nodejs
@@ -231,7 +489,7 @@ while true; do
       run_removal Maven sudo apt-get remove -y maven
       ;;
     10)
-      run_removal Python sudo apt-get remove -y python3-pip python3-venv
+      run_removal Python remove_python
       ;;
     11)
       run_removal Terraform sudo apt-get remove -y terraform
@@ -259,7 +517,28 @@ while true; do
       printf 'Optional utilities removed. Shared prerequisites were preserved.\n'
       ;;
     19)
-      run_removal 'Zsh theme' remove_terminal_theme
+      run_removal 'Zsh/Powerline theme' remove_terminal_theme
+      ;;
+    20)
+      run_removal Ant remove_ant
+      ;;
+    21)
+      run_removal Gradle remove_gradle
+      ;;
+    22)
+      run_removal Sphinx remove_sphinx
+      ;;
+    23)
+      run_removal Bazel remove_bazel
+      ;;
+    24)
+      run_removal 'Networking/DNS tools' sudo apt-get remove -y dnsutils iproute2 iputils-ping traceroute mtr-tiny netcat-openbsd tcpdump whois
+      ;;
+    25)
+      run_removal Jenkins remove_jenkins
+      ;;
+    26)
+      run_removal SonarQube remove_sonarqube
       ;;
   esac
 

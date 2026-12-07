@@ -1,0 +1,33 @@
+{
+  "name": "DevOps blue-cyan Powerline shell",
+  "groups": {
+    "continuation": { "fg": "black", "bg": "brightcyan", "attrs": [] },
+    "continuation:current": { "fg": "white", "bg": "darkblue", "attrs": [] },
+    "critical:failure": { "fg": "white", "bg": "brightred", "attrs": ["bold"] },
+    "critical:success": { "fg": "black", "bg": "brightgreen", "attrs": ["bold"] },
+    "information:additional": { "fg": "black", "bg": "brightcyan", "attrs": [] },
+    "information:regular": { "fg": "white", "bg": "darkblue", "attrs": [] },
+    "information:priority": { "fg": "black", "bg": "brightyellow", "attrs": ["bold"] },
+    "warning:regular": { "fg": "white", "bg": "red", "attrs": ["bold"] },
+    "cwd:current_folder": { "fg": "white", "bg": "darkblue", "attrs": ["bold"] },
+    "background:divider": { "fg": "darkblue", "bg": "gray0", "attrs": [] },
+    "time:divider": { "fg": "darkcyan", "bg": "darkblue", "attrs": [] },
+    "cwd:divider": { "fg": "darkblue", "bg": "brightcyan", "attrs": [] },
+    "mode": { "fg": "darkestgreen", "bg": "brightgreen", "attrs": ["bold"] },
+    "virtualenv": { "fg": "white", "bg": "darkestgreen", "attrs": [] },
+    "stash": { "fg": "brightyellow", "bg": "darkgreen", "attrs": [] },
+    "user": { "fg": "white", "bg": "darkblue", "attrs": ["bold"] },
+    "hostname": { "fg": "white", "bg": "darkcyan", "attrs": [] },
+    "cwd": { "fg": "black", "bg": "brightcyan", "attrs": ["bold"] },
+    "branch": { "fg": "white", "bg": "darkgreen", "attrs": [] },
+    "branch_clean": { "fg": "white", "bg": "green", "attrs": [] },
+    "branch_dirty": { "fg": "white", "bg": "red", "attrs": ["bold"] },
+    "exit_success": { "fg": "black", "bg": "brightgreen", "attrs": ["bold"] },
+    "exit_fail": { "fg": "white", "bg": "brightred", "attrs": ["bold"] },
+    "system_load_gradient": { "fg": "green_yellow_orange_red", "bg": "gray0", "attrs": [] },
+    "system_load": { "fg": "white", "bg": "darkblue", "attrs": [] },
+    "uptime": { "fg": "white", "bg": "darkgreen", "attrs": [] },
+    "date": { "fg": "white", "bg": "darkcyan", "attrs": [] },
+    "time": { "fg": "black", "bg": "brightyellow", "attrs": ["bold"] }
+  }
+}

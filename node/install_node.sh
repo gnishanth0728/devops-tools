@@ -66,9 +66,9 @@ if [[ ! "$selection" =~ ^[0-9]+$ ]] || ((selection < 1 || selection > ${#node_ve
   exit 2
 fi
 
-node_version="${node_versions[$((selection - 1))]}"
+node_version="${node_versions[$((selection - 1))]#v}"
 archive_name="node-v${node_version}-linux-${node_arch}.tar.xz"
-release_url="https://nodejs.org/dist/${node_version}"
+release_url="https://nodejs.org/dist/v${node_version}"
 curl -fL "$release_url/$archive_name" -o "$download_dir/$archive_name"
 curl -fL "$release_url/SHASUMS256.txt" -o "$download_dir/SHASUMS256.txt"
 

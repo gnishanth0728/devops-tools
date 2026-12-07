@@ -1,0 +1,23 @@
+{
+  "name": "DevOps blue-cyan Powerline tmux",
+  "groups": {
+    "active_window_status": { "fg": "black", "bg": "brightcyan", "attrs": ["bold"] },
+    "window_status": { "fg": "gray70", "bg": "gray0", "attrs": [] },
+    "activity_status": { "fg": "black", "bg": "brightyellow", "attrs": [] },
+    "bell_status": { "fg": "white", "bg": "brightred", "attrs": ["bold"] },
+    "window": { "fg": "gray6", "bg": "gray0", "attrs": [] },
+    "window:divider": { "fg": "gray4", "bg": "gray0", "attrs": [] },
+    "window:current": { "fg": "black", "bg": "brightcyan", "attrs": ["bold"] },
+    "window_name": { "fg": "white", "bg": "darkblue", "attrs": ["bold"] },
+    "session": { "fg": "black", "bg": "brightgreen", "attrs": ["bold"] },
+    "session:prefix": { "fg": "white", "bg": "darkred", "attrs": ["bold"] },
+    "hostname": { "fg": "white", "bg": "darkcyan", "attrs": [] },
+    "background:divider": { "fg": "darkblue", "bg": "gray0", "attrs": [] },
+    "time:divider": { "fg": "darkcyan", "bg": "darkblue", "attrs": [] },
+    "system_load_gradient": { "fg": "green_yellow_orange_red", "bg": "gray0", "attrs": [] },
+    "system_load": { "fg": "white", "bg": "darkblue", "attrs": [] },
+    "uptime": { "fg": "white", "bg": "darkgreen", "attrs": [] },
+    "date": { "fg": "white", "bg": "darkcyan", "attrs": [] },
+    "time": { "fg": "black", "bg": "brightyellow", "attrs": ["bold"] }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "segments": {
+    "left": [
+      {
+        "function": "powerline.segments.common.env.user",
+        "priority": 10
+      },
+      {
+        "function": "powerline.segments.common.net.hostname",
+        "priority": 20
+      },
+      {
+        "function": "powerline.segments.shell.cwd",
+        "priority": 30
+      },
+      {
+        "function": "powerline.segments.common.vcs.branch",
+        "priority": 40,
+        "args": {
+          "status_colors": true
+        }
+      }
+    ],
+    "right": [
+      {
+        "function": "devops_powerline_segments.exit_status",
+        "priority": 10
+      },
+      {
+        "function": "powerline.segments.common.sys.system_load",
+        "priority": 20
+      },
+      {
+        "function": "powerline.segments.common.sys.uptime",
+        "priority": 30
+      },
+      {
+        "function": "powerline.segments.common.time.date",
+        "priority": 40,
+        "args": {
+          "format": "%Y-%m-%d"
+        }
+      },
+      {
+        "function": "powerline.segments.common.time.date",
+        "name": "time",
+        "priority": 50,
+        "args": {
+          "format": "%H:%M",
+          "istime": true
+        }
+      }
+    ]
+  }
+}

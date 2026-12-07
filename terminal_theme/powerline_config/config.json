@@ -1,0 +1,12 @@
+{
+  "ext": {
+    "shell": {
+      "colorscheme": "devops",
+      "theme": "devops"
+    },
+    "tmux": {
+      "colorscheme": "devops",
+      "theme": "default"
+    }
+  }
+}
