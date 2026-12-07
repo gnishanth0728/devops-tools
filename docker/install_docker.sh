@@ -62,5 +62,5 @@ sudo groupadd --force docker
 sudo usermod -aG docker "$target_user"
 printf 'Added %s to the docker group. Log out and back in for this to take effect.\n' "$target_user"
 
-# Verify that the installation is successful by running the hello-world image
-sudo docker run hello-world
+# Verify the Docker engine without pulling an image or contacting a registry
+sudo docker version

@@ -87,32 +87,50 @@ install_all_tools() {
   return 1
 }
 
-while true; do
-  printf '\nDevOps Tools Installer\n'
-  printf '1) Install all tools\n'
-  printf '2) Install Docker\n'
-  printf '3) Install Minikube\n'
-  printf '4) Install AWS CLI\n'
-  printf '5) Install Go\n'
-  printf '6) Install Helm\n'
-  printf '7) Install Node.js (choose listed LTS version)\n'
-  printf '8) Install Java (choose listed package version)\n'
-  printf '9) Install kubectl\n'
-  printf '10) Install Maven\n'
-  printf '11) Install Python 3\n'
-  printf '12) Install Terraform\n'
-  printf '13) Install Git\n'
-  printf '14) Install jq and yq\n'
-  printf '15) Install Ansible\n'
-  printf '16) Install Packer\n'
-  printf '17) Install eksctl\n'
-  printf '18) Install kubectx and kubens\n'
-  printf '19) Install Ubuntu Essentials\n'
-  printf '20) Configure Kali-inspired Zsh theme\n'
-  printf '21) Uninstall a tool\n'
-  printf 'q) Quit\n'
+show_menu() {
+  local accent='' heading='' muted='' reset=''
+  if [[ -t 1 ]]; then
+    accent=$'\033[36m'
+    heading=$'\033[1;37m'
+    muted=$'\033[90m'
+    reset=$'\033[0m'
+  fi
 
-  if ! read -r -p 'Select an option: ' choice; then
+  printf '\n%s============================================================%s\n' "$accent" "$reset"
+  printf '%s  DEVOPS TOOLKIT%s  %sInstall, configure, or remove tools%s\n' \
+    "$heading" "$reset" "$muted" "$reset"
+  printf '%s============================================================%s\n' "$accent" "$reset"
+  printf '\n%sSETUP%s\n' "$heading" "$reset"
+  printf '  1   Install all tools\n'
+  printf '  2   Docker\n'
+  printf '  3   Minikube\n'
+  printf '  4   AWS CLI\n'
+  printf '  5   Go\n'
+  printf '  6   Helm\n'
+  printf '  7   Node.js (choose listed LTS version)\n'
+  printf '  8   Java (choose listed package version)\n'
+  printf '  9   kubectl\n'
+  printf ' 10   Maven\n'
+  printf ' 11   Python 3\n'
+  printf ' 12   Terraform\n'
+  printf ' 13   Git\n'
+  printf ' 14   jq and yq\n'
+  printf ' 15   Ansible\n'
+  printf ' 16   Packer\n'
+  printf ' 17   eksctl\n'
+  printf ' 18   kubectx and kubens\n'
+  printf ' 19   Ubuntu Essentials\n'
+  printf '\n%sPREFERENCES%s\n' "$heading" "$reset"
+  printf ' 20   Kali-inspired Zsh and editor colors\n'
+  printf '\n%sMAINTENANCE%s\n' "$heading" "$reset"
+  printf ' 21   Uninstall a tool\n'
+  printf '\n%s  q   Quit%s\n' "$muted" "$reset"
+}
+
+while true; do
+  show_menu
+
+  if ! read -r -p $'\n  Select an option [1-21/q]: ' choice; then
     printf '\nNo selection received; exiting.\n'
     exit 0
   fi
@@ -188,4 +206,6 @@ while true; do
       printf 'Invalid option. Choose 1-21, or q.\n' >&2
       ;;
   esac
+
+  printf '\n'
 done
