@@ -82,7 +82,7 @@ remove_go() {
   fi
 }
 
-remove_python() {
+remove_python_apt() {
   local default_python_package
   default_python_package="$(basename "$(readlink -f /usr/bin/python3)")"
 
@@ -136,6 +136,54 @@ remove_python() {
   else
     printf 'No optional Python packages were found.\n'
   fi
+}
+
+remove_python() {
+  local pyenv_root="${PYENV_ROOT:-$HOME/.pyenv}"
+  local pyenv_bin="$pyenv_root/bin/pyenv"
+  local choice selection index
+  local -a versions=()
+
+  printf '1) Remove a pyenv Python version\n'
+  printf '2) Manage Ubuntu Python packages\n'
+  printf '0) Cancel\n'
+  if ! read -r -p 'Select an option: ' choice; then
+    return 1
+  fi
+  case "$choice" in
+    0) printf 'Python removal cancelled.\n'; return 0 ;;
+    2) remove_python_apt; return $? ;;
+    1) ;;
+    *) printf 'Invalid selection.\n' >&2; return 2 ;;
+  esac
+
+  if [[ ! -x "$pyenv_bin" ]]; then
+    printf 'No pyenv installation was found at %s.\n' "$pyenv_root"
+    return 0
+  fi
+  local installed_versions
+  installed_versions="$(PYENV_ROOT="$pyenv_root" "$pyenv_bin" versions --bare)" || return $?
+  mapfile -t versions < <(printf '%s\n' "$installed_versions" | awk '/^[0-9]+\.[0-9]+\.[0-9]+$/ {print}')
+  if ((${#versions[@]} == 0)); then
+    printf 'No installed pyenv CPython versions were found.\n'
+    return 0
+  fi
+  printf 'Installed pyenv Python versions:\n'
+  for index in "${!versions[@]}"; do
+    printf '%d) %s\n' "$((index + 1))" "${versions[$index]}"
+  done
+  if ! read -r -p 'Select a version to remove (0 to cancel): ' selection; then
+    return 1
+  fi
+  if [[ "$selection" == 0 ]]; then
+    printf 'Python removal cancelled.\n'
+    return 0
+  fi
+  if [[ ! "$selection" =~ ^[1-9][0-9]*$ ]] || ((selection > ${#versions[@]})); then
+    printf 'Invalid selection.\n' >&2
+    return 2
+  fi
+  PYENV_ROOT="$pyenv_root" "$pyenv_bin" uninstall -f "${versions[$((selection - 1))]}"
 }
 
 remove_ant() {
@@ -309,6 +357,9 @@ remove_terminal_theme() {
     '# >>> devops-tools Zsh/Powerline theme >>>' \
     '# <<< devops-tools Zsh/Powerline theme <<<' || return $?
   remove_managed_config "$HOME/.zshrc" \
+    '# >>> devops-tools Oh My Posh >>>' \
+    '# <<< devops-tools Oh My Posh <<<' || return $?
+  remove_managed_config "$HOME/.zshrc" \
     '# >>> devops-tools terminal theme >>>' \
     '# <<< devops-tools terminal theme <<<' || return $?
   remove_managed_config "$HOME/.tmux.conf" \
@@ -358,12 +409,13 @@ remove_terminal_theme() {
     preserve_uninstall_backup "$HOME/.local/share/devops-tools/powerline-config" powerline-config || return $?
   fi
 
+  if [[ -f "$state_dir/created-oh-my-posh" ]]; then
+    preserve_uninstall_backup "$HOME/.local/share/devops-tools/oh-my-posh" oh-my-posh || return $?
+  fi
+
   if [[ -f "$state_dir/created-meslo-fonts" ]]; then
     font_dir="$HOME/.local/share/fonts/MesloLGS-NF"
-    for style in Regular Bold Italic BoldItalic; do
-      rm -f -- "$font_dir/MesloLGSNerdFontMono-${style}.ttf" || return $?
-    done
-    rmdir "$font_dir" 2>/dev/null || true
+    preserve_uninstall_backup "$font_dir" meslo-nerd-font || return $?
     if command -v fc-cache >/dev/null 2>&1; then
       fc-cache -f "$HOME/.local/share/fonts" >/dev/null 2>&1 || true
     fi
@@ -383,7 +435,22 @@ remove_terminal_theme() {
   fi
 
   rm -rf -- "$state_dir"
-  printf 'Zsh, Oh My Zsh, Powerline, tmux, plugins, and editor configuration removed. Backups were kept under ~/.local/backups/devops-tools.\n'
+  printf 'Zsh, Oh My Zsh, Oh My Posh, Powerline, tmux, plugins, and editor configuration removed. Backups were kept under ~/.local/backups/devops-tools.\n'
+}
+
+remove_system_info() {
+  local motd_target=/etc/update-motd.d/90-devops-tools-info
+  local motd_source="$script_dir/system_info/show_system_info.sh"
+
+  if [[ ! -e "$motd_target" && ! -L "$motd_target" ]]; then
+    printf 'System information login banner is not installed.\n'
+    return 0
+  fi
+  if [[ -L "$motd_target" ]] || ! cmp -s "$motd_source" "$motd_target"; then
+    printf 'Refusing to remove a modified or unrelated MOTD script: %s\n' "$motd_target" >&2
+    return 1
+  fi
+  sudo rm -- "$motd_target"
 }
 
 run_removal() {
@@ -412,7 +479,7 @@ while true; do
   printf '7) Java (select installed OpenJDK package)\n'
   printf '8) kubectl\n'
   printf '9) Maven\n'
-  printf '10) Python versions and pip/venv (protects system Python)\n'
+  printf '10) Python versions (pyenv or Ubuntu packages)\n'
   printf '11) Terraform\n'
   printf '12) Git\n'
   printf '13) jq and yq\n'
@@ -421,7 +488,7 @@ while true; do
   printf '16) eksctl\n'
   printf '17) kubectx and kubens\n'
   printf '18) Ubuntu Essentials (keeps shared prerequisites)\n'
-  printf '19) Zsh + Oh My Zsh + Powerline theme\n'
+  printf '19) Zsh + Oh My Posh Kali theme\n'
   printf '20) Ant\n'
   printf '21) Gradle\n'
   printf '22) Sphinx\n'
@@ -429,6 +496,8 @@ while true; do
   printf '24) Networking and DNS tools\n'
   printf '25) Jenkins (preserves /var/lib/jenkins)\n'
   printf '26) SonarQube (preserves user data)\n'
+  printf '27) Argo CD CLI (preserves config and cluster resources)\n'
+  printf '28) Ubuntu / EC2 login banner\n'
   printf 'q) Return to the installer\n'
 
   if ! read -r -p 'Select a tool to remove: ' choice; then
@@ -440,10 +509,10 @@ while true; do
     q|Q)
       exit 0
       ;;
-    1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26)
+    1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28)
       ;;
     *)
-      printf 'Invalid option. Choose 1-26, or q.\n' >&2
+      printf 'Invalid option. Choose 1-28, or q.\n' >&2
       continue
       ;;
   esac
@@ -539,6 +608,12 @@ while true; do
       ;;
     26)
       run_removal SonarQube remove_sonarqube
+      ;;
+    27)
+      run_removal 'Argo CD CLI' sudo rm -f -- /usr/local/bin/argocd
+      ;;
+    28)
+      run_removal 'Ubuntu / EC2 login banner' remove_system_info
       ;;
   esac
 

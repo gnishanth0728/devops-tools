@@ -7,5 +7,5 @@ source "$script_dir/../lib/installer_common.sh"
 require_ubuntu
 
 install_hashicorp_repository
-sudo apt-get install -y packer
+install_selected_apt_package packer
 packer version

@@ -16,8 +16,9 @@ case "$(dpkg --print-architecture)" in
     ;;
 esac
 
-apt_install ca-certificates curl
-kubectl_version="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
+apt_install ca-certificates curl jq
+select_github_version kubernetes/kubernetes releases kubectl
+kubectl_version="$SELECTED_RELEASE"
 download_dir="$(mktemp -d)"
 trap 'rm -rf "$download_dir"' EXIT
 

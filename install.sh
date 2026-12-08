@@ -67,6 +67,7 @@ install_all_tools() {
   run_installer Packer bash "$script_dir/packer/install_packer.sh" || true
   run_installer Terraform bash "$script_dir/terraform/install_terraform.sh" || true
   run_installer eksctl bash "$script_dir/eksctl/install_eksctl.sh" || true
+  run_installer 'Argo CD CLI' bash "$script_dir/argo_cd/install_argo_cd.sh" || true
 
   if [[ "$docker_installed" == true ]]; then
     run_installer Minikube bash "$script_dir/minikube/install_minikube.sh" --install-only || true
@@ -142,11 +143,16 @@ show_menu() {
   menu_pair "$accent" "$muted" "$reset" 17 'eksctl' 18 'kubectx and kubens'
   menu_pair "$accent" "$muted" "$reset" 19 'Ubuntu Essentials' 20 'npm versions'
   printf '\n%s PREFERENCES AND BUILDS%s\n' "$heading" "$reset"
-  menu_pair "$accent" "$muted" "$reset" 21 'Zsh + Powerline + tmux' 22 'Ant versions'
+  menu_pair "$accent" "$muted" "$reset" 21 'Zsh + Kali theme + tmux' 22 'Ant versions'
   menu_pair "$accent" "$muted" "$reset" 23 'Gradle versions' 24 'Sphinx versions'
   menu_pair "$accent" "$muted" "$reset" 25 'Bazel versions' 26 'Networking and DNS'
+  menu_pair "$accent" "$muted" "$reset" 32 'Ubuntu / EC2 login banner' 33 'Kubeadm EC2 cluster'
   printf '\n%s CI AND CODE QUALITY%s\n' "$heading" "$reset"
   menu_pair "$accent" "$muted" "$reset" 27 'Jenkins LTS versions' 28 'SonarQube versions'
+  menu_pair "$accent" "$muted" "$reset" 30 'Argo CD CLI versions' 31 'Deploy Argo CD to Minikube'
+  printf '\n%s DATABASES AND MESSAGING%s\n' "$heading" "$reset"
+  menu_pair "$accent" "$muted" "$reset" 34 'PostgreSQL VM' 35 'MySQL VM'
+  menu_pair "$accent" "$muted" "$reset" 36 'RabbitMQ VM' 37 'Kafka VM'
   printf '\n%s MAINTENANCE%s\n' "$heading" "$reset"
   menu_pair "$accent" "$muted" "$reset" 29 'Uninstall a tool' q 'Quit'
   printf '%s+%s+%s\n' "$accent" "$rule" "$reset"
@@ -156,7 +162,7 @@ show_menu() {
 while true; do
   show_menu
 
-  if ! read -r -p $'\n  Select an option [1-29/q]: ' choice; then
+  if ! read -r -p $'\n  Select an option [1-37/q]: ' choice; then
     printf '\nNo selection received; exiting.\n'
     exit 0
   fi
@@ -249,11 +255,35 @@ while true; do
     29)
       bash "$script_dir/uninstall.sh"
       ;;
+    30)
+      bash "$script_dir/argo_cd/install_argo_cd.sh"
+      ;;
+    31)
+      bash "$script_dir/argo_cd/deploy_minikube.sh"
+      ;;
+    32)
+      bash "$script_dir/system_info/install_system_info.sh"
+      ;;
+    33)
+      bash "$script_dir/k8s_cluster/install_cluster.sh"
+      ;;
+    34)
+      bash "$script_dir/postgresql/install_postgresql.sh"
+      ;;
+    35)
+      bash "$script_dir/mysql/install_mysql.sh"
+      ;;
+    36)
+      bash "$script_dir/rabbitmq/install_rabbitmq.sh"
+      ;;
+    37)
+      bash "$script_dir/kafka/install_kafka.sh"
+      ;;
     q|Q)
       exit 0
       ;;
     *)
-      printf 'Invalid option. Choose 1-29, or q.\n' >&2
+      printf 'Invalid option. Choose 1-37, or q.\n' >&2
       ;;
   esac
 

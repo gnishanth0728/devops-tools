@@ -19,13 +19,15 @@ case "$(uname -m)" in
     ;;
 esac
 
-apt_install curl tar
+apt_install curl jq tar
+select_github_version eksctl-io/eksctl releases eksctl
+eksctl_version="$SELECTED_RELEASE"
 
 download_dir="$(mktemp -d)"
 trap 'rm -rf "$download_dir"' EXIT
 
 asset_name="eksctl_Linux_${eksctl_arch}.tar.gz"
-release_url="https://github.com/eksctl-io/eksctl/releases/latest/download"
+release_url="https://github.com/eksctl-io/eksctl/releases/download/$eksctl_version"
 curl -fL "$release_url/$asset_name" -o "$download_dir/$asset_name"
 curl -fL "$release_url/eksctl_checksums.txt" -o "$download_dir/checksums.txt"
 

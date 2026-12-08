@@ -23,6 +23,9 @@ backup_config() {
 starship_config="${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml"
 backup_config "$HOME/.bashrc" bashrc
 backup_config "$starship_config" starship.toml
+if [[ -n "${STARSHIP_CONFIG:-}" && "$STARSHIP_CONFIG" != "$starship_config" ]]; then
+  backup_config "$STARSHIP_CONFIG" starship-custom.toml
+fi
 backup_config "$HOME/.zshrc" zshrc
 backup_config "$HOME/.tmux.conf" tmux.conf
 backup_config "$HOME/.vimrc" vimrc
@@ -38,7 +41,7 @@ if [[ ! -f "$state_dir/original-shell" ]]; then
   printf '%s\n' "$current_shell" > "$state_dir/original-shell"
 fi
 
-packages=(zsh git jq unzip fontconfig powerline fonts-powerline tmux vim nano)
+packages=(ca-certificates curl zsh git jq unzip fontconfig powerline fonts-powerline tmux vim nano)
 new_packages=()
 for package in "${packages[@]}"; do
   if ! dpkg-query -W -f='${db:Status-Status}\n' "$package" 2>/dev/null | grep -qx 'installed'; then
@@ -56,6 +59,8 @@ if ((${#new_packages[@]})); then
     fi
   done
 fi
+
+bash "$script_dir/install_oh_my_posh.sh"
 
 oh_my_zsh="$HOME/.oh-my-zsh"
 if [[ -f "$oh_my_zsh/oh-my-zsh.sh" ]]; then
@@ -140,6 +145,10 @@ fi
 
 font_dir="$HOME/.local/share/fonts/MesloLGS-NF"
 if [[ -d "$font_dir" ]]; then
+  if [[ ! -f "$font_dir/MesloLGSNerdFont-Regular.ttf" && ! -f "$font_dir/MesloLGSNerdFontMono-Regular.ttf" ]]; then
+    printf 'The existing font directory contains no MesloLGS Nerd Font regular style: %s\n' "$font_dir" >&2
+    exit 1
+  fi
   printf 'Using existing Meslo font directory: %s\n' "$font_dir"
 else
   font_work_dir="$(mktemp -d)"
@@ -179,6 +188,23 @@ fi
 zshrc="$HOME/.zshrc"
 zsh_start_marker='# >>> devops-tools Zsh/Powerline theme >>>'
 zsh_end_marker='# <<< devops-tools Zsh/Powerline theme <<<'
+if [[ -f "$zshrc" ]] && grep -Fqx "$zsh_start_marker" "$zshrc"; then
+  zshrc_target="$(readlink -f -- "$zshrc")"
+  zshrc_stage="$(mktemp "${zshrc_target}.XXXXXX")"
+  if ! awk -v start="$zsh_start_marker" -v end="$zsh_end_marker" '
+    $0 == start { if (inside || seen) exit 1; inside=1; seen=1 }
+    inside && $0 == "source /usr/share/powerline/bindings/zsh/powerline.zsh" { next }
+    { print }
+    $0 == end { if (!inside) exit 1; inside=0; closed=1 }
+    END { if (inside || !closed) exit 1 }
+  ' "$zshrc_target" > "$zshrc_stage"; then
+    rm -f -- "$zshrc_stage"
+    printf 'Cannot update the managed Zsh block safely; check its markers in %s.\n' "$zshrc" >&2
+    exit 1
+  fi
+  chmod --reference="$zshrc_target" "$zshrc_stage"
+  mv -- "$zshrc_stage" "$zshrc_target"
+fi
 if ! grep -Fqx "$zsh_start_marker" "$zshrc" 2>/dev/null; then
   {
     printf '\n%s\n' "$zsh_start_marker"
@@ -194,8 +220,19 @@ if ! grep -Fqx "$zsh_start_marker" "$zshrc" 2>/dev/null; then
     printf '%s\n' "alias grep='grep --color=auto'"
     printf '%s\n' 'eval "$(dircolors -b)"'
     printf '%s\n' 'powerline-daemon -q'
-    printf '%s\n' 'source /usr/share/powerline/bindings/zsh/powerline.zsh'
     printf '%s\n' "$zsh_end_marker"
+  } >> "$zshrc"
+fi
+
+posh_start_marker='# >>> devops-tools Oh My Posh >>>'
+posh_end_marker='# <<< devops-tools Oh My Posh <<<'
+if ! grep -Fqx "$posh_start_marker" "$zshrc"; then
+  {
+    printf '\n%s\n' "$posh_start_marker"
+    printf '%s\n' 'if [[ -x "$HOME/.local/share/devops-tools/oh-my-posh/oh-my-posh" && -r "$HOME/.local/share/devops-tools/oh-my-posh/kali.omp.json" ]]; then'
+    printf '%s\n' '  eval "$("$HOME/.local/share/devops-tools/oh-my-posh/oh-my-posh" init zsh --config "$HOME/.local/share/devops-tools/oh-my-posh/kali.omp.json")"'
+    printf '%s\n' 'fi'
+    printf '%s\n' "$posh_end_marker"
   } >> "$zshrc"
 fi
 
@@ -249,9 +286,9 @@ if ! grep -Fqx "$nano_start_marker" "$nanorc" 2>/dev/null; then
   } >> "$nanorc"
 fi
 
-printf 'Oh My Zsh and Powerline configured in %s.\n' "$zshrc"
+printf 'Oh My Zsh and the Oh My Posh Kali prompt configured in %s.\n' "$zshrc"
 printf 'Powerline tmux integration configured in %s.\n' "$tmux_conf"
-printf 'MesloLGS NF installed for this user in %s.\n' "$font_dir"
+printf 'MesloLGS Nerd Font is available in %s.\n' "$font_dir"
 printf 'Vim and Nano syntax colors configured in %s and %s.\n' "$vimrc" "$nanorc"
 zsh_path="$(command -v zsh)"
 if ! grep -Fxq "$zsh_path" /etc/shells; then
@@ -266,4 +303,4 @@ else
   printf 'Zsh is already your default login shell.\n'
 fi
 
-printf 'Select MesloLGS NF in your terminal profile. If using VS Code Remote, install the font on the local VS Code host too.\n'
+printf 'Select MesloLGS Nerd Font in your terminal profile. If using VS Code Remote, install the font on the local VS Code host too.\n'

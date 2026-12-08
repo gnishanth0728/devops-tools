@@ -1,0 +1,11 @@
+services:
+  artifactory:
+    image: releases-docker.jfrog.io/jfrog/artifactory-oss:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ARTIFACTORY_PORT:-8082}:8082"
+    volumes:
+      - artifactory_data:/var/opt/jfrog/artifactory
+
+volumes:
+  artifactory_data:

@@ -1,0 +1,11 @@
+services:
+  trivy:
+    image: aquasec/trivy:latest
+    entrypoint: ["trivy"]
+    command: ["--help"]
+    volumes:
+      - trivy_cache:/root/.cache/trivy
+      - ${SCAN_PATH:-.}:/scan:ro
+
+volumes:
+  trivy_cache:

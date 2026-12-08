@@ -53,7 +53,7 @@ if [[ ! "$selection" =~ ^[0-9]+$ ]] || ((selection < 1 || selection > ${#jenkins
 fi
 
 jenkins_version="${jenkins_versions[$((selection - 1))]}"
-sudo apt-get install -y "jenkins=$jenkins_version"
+sudo apt-get install -y --allow-downgrades "jenkins=$jenkins_version"
 sudo systemctl daemon-reload
 sudo systemctl enable --now jenkins
 sudo systemctl is-active --quiet jenkins

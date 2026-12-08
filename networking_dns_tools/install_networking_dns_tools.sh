@@ -6,7 +6,7 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/../lib/installer_common.sh"
 require_ubuntu
 
-apt_install \
+apt_install_selected_versions \
   dnsutils \
   iproute2 \
   iputils-ping \

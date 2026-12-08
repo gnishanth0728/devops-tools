@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/../lib/installer_common.sh"
 require_ubuntu
 
+stage='checking prerequisites'
+report_failure() {
+  local exit_code="$1"
+  printf '\nSonarQube installation failed while %s (exit code %s).\n' "$stage" "$exit_code" >&2
+  printf 'Review the error above. For service startup failures, check:\n' >&2
+  printf '  sudo systemctl status sonarqube --no-pager -l\n' >&2
+  printf '  sudo journalctl -u sonarqube -b --no-pager -n 100\n' >&2
+  printf '  sudo tail -n 100 /var/log/sonarqube/sonar.log /var/log/sonarqube/web.log /var/log/sonarqube/es.log\n' >&2
+}
+trap 'report_failure "$?"' ERR
+
 memory_kib="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
 if ((memory_kib < 4 * 1024 * 1024)); then
-  printf 'SonarQube requires at least 4 GiB RAM to start; this host has less.\n' >&2
-  exit 1
-fi
-if ((memory_kib < 8 * 1024 * 1024)); then
-  printf 'Warning: SonarQube recommends 8 GiB RAM for production; this host has less.\n' >&2
+  printf 'Warning: this host reports less than 4 GiB usable RAM; SonarQube may not start or may run out of memory.\n' >&2
+elif ((memory_kib < 8 * 1024 * 1024)); then
+  printf 'Warning: this host reports less than 8 GiB usable RAM; production workloads may require more.\n' >&2
 fi
 
 case "$(uname -m)" in
@@ -28,10 +37,12 @@ case "$(uname -m)" in
     ;;
 esac
 
+stage='installing download prerequisites'
 apt_install curl jq unzip
 download_dir="$(mktemp -d)"
 trap 'rm -rf "$download_dir"' EXIT
 
+stage='fetching the version list'
 curl -fsSL 'https://api.github.com/repos/SonarSource/sonarqube/releases?per_page=30' \
   -o "$download_dir/releases.json"
 jq -r '[.[] | select(.draft == false and .prerelease == false) | select(.tag_name | test("^([0-9]+\\.){3}[0-9]+$")) | .tag_name] | .[:8][]' \
@@ -49,7 +60,7 @@ for index in "${!sonar_versions[@]}"; do
 done
 
 read -r -p 'Select a version by number: ' selection
-if [[ ! "$selection" =~ ^[0-9]+$ ]] || ((selection < 1 || selection > ${#sonar_versions[@]})); then
+if [[ ! "$selection" =~ ^[1-9][0-9]*$ ]] || ((selection > ${#sonar_versions[@]})); then
   printf 'Invalid selection. Choose one of the listed numbers.\n' >&2
   exit 2
 fi
@@ -57,6 +68,7 @@ fi
 sonar_version="${sonar_versions[$((selection - 1))]}"
 sonar_archive="sonarqube-${sonar_version}.zip"
 sonar_url="https://binaries.sonarsource.com/Distribution/sonarqube/$sonar_archive"
+stage="downloading and verifying version $sonar_version"
 curl -fL "$sonar_url" -o "$download_dir/$sonar_archive"
 curl -fL "$sonar_url.sha256" -o "$download_dir/$sonar_archive.sha256"
 sonar_checksum="$(tr -d '[:space:]' < "$download_dir/$sonar_archive.sha256")"
@@ -68,6 +80,7 @@ printf '%s  %s\n' "$sonar_checksum" "$download_dir/$sonar_archive" |
   sha256sum --check --status
 unzip -tq "$download_dir/$sonar_archive"
 
+stage='installing Java 21'
 apt_install openjdk-21-jre
 java_path="/usr/lib/jvm/java-21-openjdk-$(dpkg --print-architecture)/bin/java"
 if [[ ! -x "$java_path" ]]; then
@@ -76,6 +89,7 @@ if [[ ! -x "$java_path" ]]; then
 fi
 java_home="${java_path%/bin/java}"
 
+stage='configuring SonarQube and system limits'
 state_dir="$HOME/.local/state/devops-tools/sonarqube"
 install -d -m 0700 "$state_dir"
 sysctl_file=/etc/sysctl.d/90-devops-tools-sonarqube.conf
@@ -179,6 +193,7 @@ else
   sudo sed -i "s|^Environment=JAVA_HOME=.*|Environment=JAVA_HOME=$java_home|" "$service_file"
 fi
 
+stage='starting the SonarQube service'
 sudo systemctl daemon-reload
 sudo systemctl enable sonarqube
 if systemctl is-active --quiet sonarqube; then

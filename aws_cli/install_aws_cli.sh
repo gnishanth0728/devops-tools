@@ -19,12 +19,14 @@ case "$(uname -m)" in
     ;;
 esac
 
-apt_install curl unzip
+apt_install curl jq unzip
+select_github_version aws/aws-cli tags 'AWS CLI v2'
+aws_version="$SELECTED_RELEASE"
 
 download_dir="$(mktemp -d)"
 trap 'rm -rf "$download_dir"' EXIT
 
-curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}.zip" \
+curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}-${aws_version}.zip" \
   -o "$download_dir/awscliv2.zip"
 unzip -q "$download_dir/awscliv2.zip" -d "$download_dir"
 

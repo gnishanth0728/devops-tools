@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$script_dir/../lib/installer_common.sh"
+
 target_user="${SUDO_USER:-${USER:-}}"
 
 if [[ -z "$target_user" || "$target_user" == "root" ]] || ! id "$target_user" >/dev/null 2>&1; then
@@ -22,10 +25,6 @@ for package in "${conflicting_packages[@]}"; do
     installed_packages+=("$package")
   fi
 done
-
-if ((${#installed_packages[@]})); then
-  sudo apt-get remove -y "${installed_packages[@]}"
-fi
 
 # Install using apt repository
 # Add Docker's official GPG key:
@@ -48,7 +47,16 @@ EOF
 sudo apt update
 
 # Install the Docker packages.
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+select_apt_version docker-ce
+docker_version="$SELECTED_APT_VERSION"
+if ! apt-cache madison docker-ce-cli | awk -F '|' '{gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' | grep -Fx "$docker_version" >/dev/null; then
+  printf 'No matching Docker CLI package is available for %s.\n' "$docker_version" >&2
+  exit 1
+fi
+if ((${#installed_packages[@]})); then
+  sudo apt-get remove -y "${installed_packages[@]}"
+fi
+sudo apt-get install -y --allow-downgrades "docker-ce=$docker_version" "docker-ce-cli=$docker_version" containerd.io docker-buildx-plugin docker-compose-plugin
 
 # Start Docker and enable it at boot
 sudo systemctl enable --now docker
